@@ -453,6 +453,8 @@ function initAudio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitA
   sir=AC.createOscillator();sir.type='square';const sf=AC.createBiquadFilter();sf.type='lowpass';sf.frequency.value=1500;sirG=AC.createGain();sirG.gain.value=0;sir.connect(sf);sf.connect(sirG);sirG.connect(AC.destination);sir.start()}catch(e){AC=null}}
 function blip(f1,f2,dur,vol,type){if(!AC||muted)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type||'triangle';o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);
   g.gain.setValueAtTime(vol||.15,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.05)}
+function resumeAudio(){if(AC&&AC.state!=='running'&&AC.resume){try{const p=AC.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}}}
+addEventListener('pointerdown',resumeAudio,true);addEventListener('keydown',resumeAudio,true);
 $('#mute').addEventListener('click',()=>{muted=!muted;$('#mute').textContent=muted?'SOUND OFF':'SOUND ON'});
 
 /* ---------------- input ---------------- */
@@ -462,7 +464,9 @@ addEventListener('keydown',e=>{if(!started)return;keys[e.code]=true;if(['Space',
   if(e.code==='KeyE'&&!e.repeat)toggleCar();if(e.code==='KeyF')act('place');if(e.code==='KeyQ')act('break');
   if(e.code.startsWith('Digit')){const n=+e.code.slice(5)-1;if(n>=0&&n<BLOCKS.length)selectBlock(n)}});
 addEventListener('keyup',e=>{keys[e.code]=false});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+function releaseInput(){for(const k in keys)keys[k]=false;tJump=tBrake=false;mouseDrag=false;lookId=null;
+  if(joy.active){joy.active=false;joy.x=joy.y=0;$('#knob').style.transform='';const j=$('#joy');j.style.left='';j.style.top=''}}
+addEventListener('blur',releaseInput);
 document.addEventListener('pointerlockchange',()=>{pointerLocked=document.pointerLockElement===canvas});
 document.addEventListener('mousemove',e=>{if(pointerLocked){look(e.movementX*.0024,e.movementY*.0024)}});
 function look(dx,dy){yaw-=dx;pitch=clamp(pitch+dy,-.35,1.25);lastLook=time}
@@ -756,7 +760,7 @@ function updateHUD(dt){const P=PT();
   else if(stars>0){k='WANTED';t='Lose the cops or pay $400 at the green G';s=evadeT>0?'Out of sight… stay hidden':'Break line of sight'}
   else{t=heistCd>0?'Bank is on lockdown for '+Math.ceil(heistCd)+' s':'Yellow D: delivery jobs · Red $: rob the bank';s='Gold gems hide on rooftops. Stack blocks to reach them.'}
   setText('#objK',k);setText('#objT',t);setText('#objS',s);$('#objBar').hidden=bar<0;if(bar>=0)$('#objBar i').style.width=clamp(bar,0,1)*100+'%';
-  let hint='';if(!player.car&&!bustedT){let best=null,bd=4.2;for(const c of cars){const d=Math.hypot(c.x-player.x,c.z-player.z);if(d<bd){bd=d;best=c}}
+  let hint='';if(!player.car&&!bustedT&&player.y<2){let best=null,bd=4.2;for(const c of cars){const d=Math.hypot(c.x-player.x,c.z-player.z);if(d<bd){bd=d;best=c}}
     if(best)hint=(isTouch?'<kbd>CAR</kbd>':'<kbd>E</kbd>')+(best.mode==='traffic'||best.mode==='police'?'Steal the ':'Drive the ')+best.name}
   else if(player.car&&Math.abs(player.car.speed)<1&&!isTouch)hint='<kbd>E</kbd>Get out';
   setHTML('#hint',hint);$('#hint').hidden=!hint;
@@ -799,5 +803,6 @@ const ready=()=>{play.disabled=false;play.textContent='PLAY'};
   signs.forEach(o=>{drawSign(o.c,o.text,o.fg,o.bg);o.t.needsUpdate=true});ready()});
 play.addEventListener('click',start);
 addEventListener('pagehide',()=>{if(dirty)save()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseInput();if(dirty){save();dirty=false}}else resumeAudio()});
 })();
 </script>
