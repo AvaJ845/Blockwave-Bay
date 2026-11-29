@@ -6,7 +6,9 @@ const OUT = path.join(__dirname, 'inst.html');
 const ANCHOR = '})();\n</script>';
 const HOOK = 'window.__g={get player(){return player},cars,peds,get stars(){return stars},set stars(v){stars=v},' +
   'get cash(){return cash},set cash(v){cash=v},get mission(){return mission},get bustedT(){return bustedT},' +
-  'busted,toggleCar,renderer,SPOT,joy,get heistCd(){return heistCd}};\n';
+  'busted,toggleCar,renderer,SPOT,joy,get heistCd(){return heistCd},set heistCd(v){heistCd=v},' +
+  'interact,addStars,damageCar,spawnRoadblock,addBlock,removeBlock,voxelRay,blocks,up,poof,parts,pause,resume,' +
+  'get paused(){return paused},get shopOpen(){return shopOpen},get lastSeen(){return lastSeen},get blockCount(){return blockList.length}};\n';
 function build() {
   const src = fs.readFileSync(SRC, 'utf8');
   const i = src.lastIndexOf(ANCHOR);

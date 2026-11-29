@@ -26,7 +26,7 @@ async function openGame(browser, ctxOpts, { preSave, initSave, navigate = true }
   p.on('pageerror', e => errs.push(e.message));
   await p.route(/cdnjs/, r => r.fulfill({ body: THREE_JS, contentType: 'application/javascript' }));
   await p.route(/fonts\.g/, r => r.abort());
-  await p.route('http://game.test/**', r => r.fulfill({ body: HTML, contentType: 'text/html' }));
+  await p.route('http://game.test/**', r => r.request().url().endsWith('/vendor/three.min.js') ? r.fulfill({ body: THREE_JS, contentType: 'application/javascript' }) : r.fulfill({ body: HTML, contentType: 'text/html' }));
   if (initSave) await p.addInitScript(s => localStorage.setItem('blockwave_v1', s), initSave);
   if (preSave) { await p.goto('http://game.test/'); await p.evaluate(s => localStorage.setItem('blockwave_v1', s), preSave); }
   if (navigate) await p.goto('http://game.test/');

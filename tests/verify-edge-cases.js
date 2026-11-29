@@ -20,7 +20,7 @@ const { chromium, devices } = loadPlaywright();
   // V21a: touch inside the left zone grabs the joystick; window blur releases it
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 90, y: 600 }] }); await wait(150);
   const grabbed = await m.p.evaluate(() => __g.joy.active);
-  const released = await m.p.evaluate(() => { dispatchEvent(new Event('blur')); return !__g.joy.active; });
+  const released = await m.p.evaluate(() => { dispatchEvent(new Event('blur')); const r = !__g.joy.active; __g.resume(); return r; }); // v3: blur also pauses
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   console.log('V21a_blur_releases_joystick', JSON.stringify({ grabbed, released }));
 

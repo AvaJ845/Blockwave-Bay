@@ -36,28 +36,46 @@ const restart = async p => { await p.reload(); await ready(p); await p.click('#p
     dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })); return +mx.toFixed(1);
   }));
   log('T4_police_topspeed_5stars', await p.evaluate(async () => {
-    const g = __g; g.stars = 5; let mx = 0;
+    const g = __g; g.addStars(5); let mx = 0;
     for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 150)); g.stars = 5; for (const c of g.cars) if (c.mode === 'police') mx = Math.max(mx, c.speed); }
     return +mx.toFixed(1);
   }));
   await restart(p);
 
   // T5: stealing a civilian car
+  // v3: theft raises heat only when a pedestrian (28 m) or a cop (50 m) sees it
   log('T5_steal_civilian', await p.evaluate(async () => {
-    const g = __g, c = g.cars.find(c => c.mode === 'traffic'); const before = g.stars;
-    g.player.x = c.x + 1.5; g.player.z = c.z; g.player.y = 0; c.speed = 0; g.toggleCar(); await new Promise(r => setTimeout(r, 200));
-    return { stole: g.player.car === c, starsBefore: before, starsAfter: g.stars };
+    const g = __g, steal = (witness) => { const c = g.cars.find(c => c.mode === 'traffic'); g.stars = 0;
+      for (const q of g.peds) { q.x = 9999; q.z = 9999; } if (witness) { const q = g.peds.find(q => q.mode === 'walk'); q.x = c.x + 6; q.z = c.z; }
+      g.player.x = c.x + 1.5; g.player.z = c.z; g.player.y = 0; c.speed = 0; g.toggleCar(); const r = { stole: g.player.car === c, heat: g.stars }; g.toggleCar(true); return r; };
+    const unseen = steal(false); const seen = steal(true); return { unseen, seen };
   }));
   await restart(p);
 
   // T6: bank heist end to end
+  // v3: press USE to start, alarm trips, cash only lands at the garage once heat is zero
   log('T6_heist', await p.evaluate(async () => {
-    const g = __g, P = g.player, S = g.SPOT; const cash0 = g.cash; P.x = S.bank.x; P.z = S.bank.z; const t0 = performance.now(); let started = false;
-    for (let i = 0; i < 300; i++) { await new Promise(r => setTimeout(r, 100)); P.x = S.bank.x; P.z = S.bank.z; if (g.mission) started = true; if (g.mission && g.mission.stage === 'escape') break; }
-    const crackSec = +((performance.now() - t0) / 1000).toFixed(1), starsAtCrack = g.stars, dist = Math.round(Math.hypot(S.bank.x - S.garage.x, S.bank.z - S.garage.z));
-    P.x = S.garage.x; P.z = S.garage.z; await new Promise(r => setTimeout(r, 600));
-    return { autoStartedOnWalkIn: started, crackWallSec: crackSec, starsAtCrack, bankToGarage_m: dist, payout: g.cash - cash0, starsAfter: g.stars, cooldown_s: Math.round(g.heistCd) };
+    const g = __g, P = g.player, S = g.SPOT, sleep = ms => new Promise(r => setTimeout(r, ms)); const cash0 = g.cash; P.x = S.bank.x; P.z = S.bank.z;
+    await sleep(500); const autoStarted = !!g.mission; g.interact(); const startedOnUse = !!g.mission;
+    for (let i = 0; i < 900; i++) { await sleep(100); P.x = S.bank.x; P.z = S.bank.z; if (g.mission && g.mission.stage === 'escape') break; }
+    const heatAtCrack = g.stars; P.x = S.garage.x; P.z = S.garage.z; await sleep(1500);
+    const paidWhileHot = g.cash - cash0; g.stars = 0; for (let i = 0; i < 400 && g.mission; i++) { P.x = S.garage.x; P.z = S.garage.z; g.stars = 0; await sleep(100); }
+    return { autoStarted, startedOnUse, heatAtCrack, paidWhileHot, payout: g.cash - cash0, heatAfter: g.stars, cooldown_s: Math.round(g.heistCd) };
   }));
+  await restart(p);
+
+  // v3: pause, shop, damage, roadblock, voxel ray, particles, heat label
+  log('T11_pause_on_blur', await p.evaluate(async () => { dispatchEvent(new Event('blur')); const a = __g.paused, vis = !document.querySelector('#pause').hidden; __g.resume(); return { paused: a, menuShown: vis, resumed: !__g.paused }; }));
+  log('T12_shop', await p.evaluate(async () => { const g = __g; g.cash = 10000; g.player.x = g.SPOT.garage.x; g.player.z = g.SPOT.garage.z; g.player.y = 0; await new Promise(r => setTimeout(r, 300)); g.interact();
+    const open = g.shopOpen; const b = document.querySelector('#shopItems [data-id="eng"]'); b && b.click(); const r = { opened: open, engine: g.up.engine, cashAfter: g.cash }; document.querySelector('#shopClose').click(); return r; }));
+  log('T13_wreck', await p.evaluate(async () => { const g = __g, c = g.cars.find(c => c.name === 'Sunbird'); g.player.x = c.x + 2; g.player.z = c.z; g.toggleCar(); g.damageCar(c, 500);
+    const r = { hp: c.hp, wrecked: c.wrecked }; g.toggleCar(); g.player.x = c.x + 2; g.player.z = c.z; g.toggleCar(); r.canReenter = g.player.car === c; return r; }));
+  log('T14_roadblock', await p.evaluate(async () => { const g = __g; if (g.player.car) g.toggleCar(true); g.player.x = 4 * 44; g.player.z = 2 * 44 + 3; g.player.face = 0; g.addStars(4); g.spawnRoadblock(g.player);
+    return { roadblockCars: g.cars.filter(c => c.mode === 'roadblock').length, lastSeenSet: !!g.lastSeen }; }));
+  log('T15_voxel_ray', await p.evaluate(() => { const g = __g; g.addBlock({ x: 10, y: 0, z: 10, ci: 1 }); const hit = g.voxelRay({ x: 10.5, y: 5, z: 10.5 }, { x: 0, y: -1, z: 0 }, 10);
+    const b = g.blocks.get(((10 + 2048) * 4096 + (10 + 2048)) * 128 + 0); g.removeBlock(b); return { hit: !!hit, t: hit && +hit.t.toFixed(2), normalY: hit && hit.n[1], countAfterRemove: g.blockCount }; }));
+  log('T16_poof_particles', await p.evaluate(async () => { __g.poof(0, 1, 0, 0xff0000, 12); return __g.parts.length; }));
+  log('T17_heat_label', await p.evaluate(async () => { await new Promise(r => setTimeout(r, 300)); return document.querySelector('#stars .lbl').textContent; }));
 
   // T7: places that take money (static scan)
   const src = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -74,14 +92,14 @@ const restart = async p => { await p.reload(); await ready(p); await p.click('#p
   const m = await openGame(b, land); await ready(m.p); await m.p.tap('#play'); await wait(1500);
   await m.p.screenshot({ path: path.join(OUT_DIR, 'land.png') });
   log('T2_landscape_overlaps', await m.p.evaluate(() => {
-    const ids = ['#map', '#cash', '#stars', '#mute', '#clock', '#pal', '#bBreak', '#bPlace', '#bCar', '#bJump', '#obj', '#joy']; const r = {};
+    const ids = ['#pauseBtn', '#map', '#cash', '#stars', '#clock', '#pal', '#bBreak', '#bPlace', '#bCar', '#bJump', '#obj', '#joy']; const r = {};
     ids.forEach(i => { const e = document.querySelector(i); if (e && !e.hidden) r[i] = e.getBoundingClientRect(); });
     const out = [], k = Object.keys(r);
     for (let a = 0; a < k.length; a++) for (let c = a + 1; c < k.length; c++) { const A = r[k[a]], B = r[k[c]]; if (A.left < B.right && A.right > B.left && A.top < B.bottom && A.bottom > B.top) out.push(k[a] + ' x ' + k[c]); }
     return out;
   }));
   // T8: visible tap targets under 44 px (display:none swatches are skipped)
-  log('T8_small_targets', await m.p.evaluate(() => [...document.querySelectorAll('#pal button,#mute,.btn')]
+  log('T8_small_targets', await m.p.evaluate(() => [...document.querySelectorAll('#pal button,#pauseBtn,.btn')]
     .map(e => [e.id || e.title, e.getBoundingClientRect()]).filter(([, b]) => b.width > 0 && (b.width < 44 || b.height < 44))
     .map(([n, b]) => [n, Math.round(b.width) + 'x' + Math.round(b.height)])));
   log('T10_font_px', await m.p.evaluate(() => ['.btn', '#clock', '#speed small', '#obj .s', '#hint'].map(s => { const e = document.querySelector(s); return [s, e ? getComputedStyle(e).fontSize : null]; })));
@@ -95,7 +113,7 @@ const restart = async p => { await p.reload(); await ready(p); await p.click('#p
   }));
   log('T10b_portrait_toast_overlaps', await q.p.evaluate(() => {
     const t = document.querySelector('#toast .b').getBoundingClientRect();
-    return ['#stars', '#clock', '#mute', '#obj', '#map'].filter(s => { const b = document.querySelector(s).getBoundingClientRect(); return t.left < b.right && t.right > b.left && t.top < b.bottom && t.bottom > b.top; });
+    return ['#stars', '#clock', '#obj', '#map'].filter(s => { const b = document.querySelector(s).getBoundingClientRect(); return t.left < b.right && t.right > b.left && t.top < b.bottom && t.bottom > b.top; });
   }));
   log('mobile_page_errors', m.errs.concat(q.errs));
   fs.writeFileSync(path.join(OUT_DIR, 'results.json'), JSON.stringify(R, null, 1));
