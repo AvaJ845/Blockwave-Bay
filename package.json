@@ -1,0 +1,15 @@
+{
+  "name": "blockwave-bay",
+  "version": "2.1.0",
+  "private": true,
+  "description": "Single-file voxel open-world crime sandbox for the browser (three.js r128).",
+  "scripts": {
+    "instrument": "node tests/instrument.js",
+    "test": "node tests/verify.js && node tests/verify-edge-cases.js",
+    "test:main": "node tests/verify.js",
+    "test:edge": "node tests/verify-edge-cases.js"
+  },
+  "devDependencies": {
+    "three": "0.128.0"
+  }
+}
