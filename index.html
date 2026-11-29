@@ -179,7 +179,8 @@ body.touch #pal{flex-direction:column;align-items:center;gap:4px}
     <button class="mbtn" id="soundBtn" aria-pressed="true">Sound <small id="soundState">On</small></button>
     <button class="mbtn" id="helpBtn" aria-expanded="false" aria-controls="helpTxt">How to play <small>Show</small></button>
     <div id="helpTxt" hidden><p><b>Heat</b> rises when you hit people, ram or steal police cars, or get seen jacking a car. Break line of sight to cool off, or pay $400 at Fresh Coat Garage (green G).</p><p><b>Jobs:</b> stand in the yellow ring (deliveries) or red ring (bank) and press USE. Bank cash only counts once your heat is gone.</p><p><b>Garage shop:</b> on foot at the green G with no heat, press USE for engine, armor and repairs.</p><p><b>Build:</b> stack blocks to reach rooftop gold gems.</p></div>
-    <button class="mbtn" id="resetBtn">Start over <small id="resetState">Wipes cash, upgrades, blocks</small></button>
+    <button class="mbtn" id="shareBtn">Share this city <small id="shareState">Copy link · save screenshot</small></button>
+    <button class="mbtn" id="resetBtn">New city <small id="resetState">Wipes cash, upgrades, blocks</small></button>
   </div>
 </div>
 <div class="overlay" id="shop" hidden role="dialog" aria-modal="true" aria-labelledby="shopH">
@@ -217,7 +218,7 @@ $('#how').innerHTML=isTouch
 
 /* ---------------- renderer ---------------- */
 const canvas=$('#game');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:!isTouch,powerPreference:'high-performance'});
+const renderer=new THREE.WebGLRenderer({canvas,antialias:!isTouch,powerPreference:'high-performance',preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,isTouch?1.5:2));
 const scene=new THREE.Scene();
 scene.fog=new THREE.Fog(0xff9a6a,90,390);
@@ -226,8 +227,21 @@ function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=i
 addEventListener('resize',resize);resize();
 
 /* ---------------- seeded rng for the city ---------------- */
+// Every player used to get the identical island (fixed seed). Now: a shareable ?seed=
+// link picks a one-off city without touching your own; first-ever visit (no save yet)
+// rolls a new random city and remembers it; an existing save keeps its original city.
+const DEFAULT_SEED=20261129;
+function resolveCitySeed(){
+  const qp=new URLSearchParams(location.search).get('seed');
+  if(qp!==null){const n=parseInt(qp,10);if(Number.isFinite(n))return n|0}
+  try{const stored=localStorage.getItem('blockwave_seed');
+    if(stored!==null){const n=parseInt(stored,10);if(Number.isFinite(n))return n|0}
+    const seed=localStorage.getItem('blockwave_v1')?DEFAULT_SEED:((Math.random()*2147483647)|0);
+    localStorage.setItem('blockwave_seed',String(seed));return seed}
+  catch(e){return DEFAULT_SEED}}
+const citySeed=resolveCitySeed();
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-const rand=mulberry(20261129);
+const rand=mulberry(citySeed);
 const R=(a,b)=>a+rand()*(b-a);
 const pick=a=>a[(rand()*a.length)|0];
 
@@ -529,8 +543,22 @@ function resume(){if(!paused)return;paused=false;releaseInput();$('#pause').hidd
 $('#pauseBtn').addEventListener('click',e=>{e.stopPropagation();pause()});
 $('#resume').addEventListener('click',resume);
 $('#helpBtn').addEventListener('click',()=>{const h=$('#helpTxt'),o=h.hidden;h.hidden=!o;$('#helpBtn').setAttribute('aria-expanded',String(o));$('#helpBtn small').textContent=o?'Hide':'Show'});
+// Share: a link that reopens this exact seeded city, plus a PNG of the current view
+// (preserveDrawingBuffer on the renderer keeps the last frame readable off-screen).
+$('#shareBtn').addEventListener('click',async()=>{
+  const link=location.origin+location.pathname+'?seed='+citySeed;
+  const setState=s=>{$('#shareState').textContent=s};
+  let file=null;
+  try{const blob=await new Promise(res=>canvas.toBlob(res,'image/png'));if(blob)file=new File([blob],'blockwave-bay.png',{type:'image/png'})}catch(e){}
+  const canShareFile=file&&navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}));
+  if(canShareFile){try{await navigator.share({title:'Blockwave Bay',text:'My Blockwave Bay city: '+link,files:[file]});setState('Shared.');return}
+    catch(e){if(e&&e.name==='AbortError'){setState('Copy link · save screenshot');return}}}
+  try{await navigator.clipboard.writeText(link);setState('City link copied.')}catch(e){setState(link)}
+  if(file){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='blockwave-bay.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}});
 let resetArm=0;$('#resetBtn').addEventListener('click',()=>{if(Date.now()-resetArm>4000){resetArm=Date.now();$('#resetState').textContent='Tap again to confirm';return}
-  resetArm=0;cash=250;up.engine=up.armor=0;blocks.clear();blockList=[];blockMesh.count=0;flagBlocks();save();dirty=false;$('#resetState').textContent='Done. Fresh start.'});
+  resetArm=0;cash=250;up.engine=up.armor=0;blocks.clear();blockList=[];blockMesh.count=0;flagBlocks();save();dirty=false;
+  try{localStorage.setItem('blockwave_seed',String((Math.random()*2147483647)|0))}catch(e){}
+  $('#resetState').textContent='Loading a new island…';location.href=location.pathname});
 function openShop(){shopOpen=true;releaseInput();renderShop();$('#shop').hidden=false;$('#shopClose').focus();if(document.pointerLockElement){wasLocked=false;document.exitPointerLock()}}
 function closeShop(silent){shopOpen=false;$('#shop').hidden=true;if(!silent){lockPointer();last=performance.now()}}
 $('#shopClose').addEventListener('click',()=>closeShop());
@@ -799,25 +827,39 @@ function busted(){if(player.car)toggleCar(true);const fine=Math.max(100,Math.rou
 
 /* ---------------- missions ---------------- */
 const near=(P,s,r)=>Math.hypot(P.x-s.x,P.z-s.z)<r;
+// Each mission type is a plain object exposing tick(dt)->done and hud()->{k,t,s,bar}.
+// updateMissions/updateHUD call those generically — adding a third type (e.g. a race)
+// means writing a new startX() that returns an object shaped like this, nothing else.
 function startDelivery(){const P=PT();let lot,d=0;for(let k=0;k<40;k++){lot=lots[(mr()*lots.length)|0];d=Math.abs(lot.cx-P.x)+Math.abs(lot.z0-P.z);if(d>140)break}
-  if(chainT<=0)chain=0;const tgt={x:lot.cx,z:lot.z0-1},T=d/20+10;mission={type:'delivery',target:tgt,timer:T,total:T,dist:d};MK.obj.position.set(tgt.x,0,tgt.z);MK.obj.visible=true;
-  toast('DELIVERY JOB',chain?'Chain x'+(chain+1)+': +'+chain*25+'% pay':'Beat the clock across town.','var(--sun)');blip(600,900,.2,.12)}
-function startHeist(){mission={type:'heist',stage:'crack',t:0};toast('BANK JOB','Hold the vault ring for 6 seconds. The alarm will trip.','var(--red)');blip(200,400,.3,.12)}
+  if(chainT<=0)chain=0;const target={x:lot.cx,z:lot.z0-1},total=d/20+10;MK.obj.position.set(target.x,0,target.z);MK.obj.visible=true;
+  toast('DELIVERY JOB',chain?'Chain x'+(chain+1)+': +'+chain*25+'% pay':'Beat the clock across town.','var(--sun)');blip(600,900,.2,.12);
+  mission={type:'delivery',target,timer:total,total,dist:d,
+    tick(dt){const P=PT();this.timer-=dt;
+      if(near(P,this.target,3.8)){const pay=Math.round((150+this.dist*2.2+this.timer*10)*(1+.25*chain)/10)*10;cash+=pay;chain++;chainT=45;
+        toast('DELIVERED','+'+money(pay)+(chain>1?' · chain x'+chain:''),'var(--mint)');flashFx('var(--mint)');blip(520,1040,.4,.15);depotCd=2;dirty=true;return true}
+      if(this.timer<=0){toast('JOB FAILED','The package is late.','var(--red)');chain=0;depotCd=4;return true}
+      return false},
+    hud(){const P=PT();return{k:'DELIVERY',t:'Drop the package at the blue beam',
+      s:Math.round(Math.hypot(this.target.x-P.x,this.target.z-P.z))+' m · '+Math.max(0,this.timer).toFixed(1)+' s left',bar:this.timer/this.total}}}}
+function startHeist(){toast('BANK JOB','Hold the vault ring for 6 seconds. The alarm will trip.','var(--red)');blip(200,400,.3,.12);
+  mission={type:'heist',stage:'crack',t:0,payout:2500,
+    escaping(){return this.stage==='escape'},
+    tick(dt){const P=PT();if(this.stage!=='crack')return false;
+      if(near(P,SPOT.bank,4.2)){this.t+=dt;if(this.t>2&&stars<2){addStars(2-stars);toast('ALARM','Cops are on the way. Keep cracking.','var(--red)')}if(Math.random()<dt*3)blip(900,700,.05,.05)}
+      else if(!near(P,SPOT.bank,30)){toast('JOB ABANDONED','You walked away from the vault.','var(--red)');heistCd=30;return true}
+      if(this.t>=6){this.stage='escape';if(stars<3)addStars(3-stars);MK.obj.position.set(SPOT.garage.x,0,SPOT.garage.z);MK.obj.visible=true;
+        toast('VAULT CRACKED','Lose the heat, then bring the cash to Fresh Coat.','var(--sun)');blip(300,900,.4,.15,'square')}
+      return false},
+    hud(){const P=PT();if(this.stage==='crack')return{k:'BANK JOB',t:near(P,SPOT.bank,4.2)?'Cracking the vault…':'Get back in the red ring',s:'',bar:this.t/6};
+      return{k:'BANK JOB',t:stars?'Lose the heat, then go to Fresh Coat':'Bring the cash to Fresh Coat Garage',
+        s:Math.round(Math.hypot(SPOT.garage.x-P.x,SPOT.garage.z-P.z))+' m'+(stars?' · heat '+stars:''),bar:-1}}}}
 function updateMissions(dt){const P=PT();depotCd-=dt;heistCd-=dt;garageCd-=dt;if(chainT>0)chainT-=dt;
-  if(near(P,SPOT.garage,3.6)&&garageCd<=0){const escaping=mission&&mission.type==='heist'&&mission.stage==='escape';
-    if(escaping&&stars===0){const pay=2500;cash+=pay;mission=null;MK.obj.visible=false;heistCd=240;garageCd=4;toast('HEIST COMPLETE',money(pay)+' stashed.','var(--mint)');flashFx('var(--mint)');blip(520,1040,.5,.15);dirty=true}
+  if(near(P,SPOT.garage,3.6)&&garageCd<=0){const escaping=mission&&mission.escaping&&mission.escaping();
+    if(escaping&&stars===0){const pay=mission.payout;cash+=pay;mission=null;MK.obj.visible=false;heistCd=240;garageCd=4;toast('HEIST COMPLETE',money(pay)+' stashed.','var(--mint)');flashFx('var(--mint)');blip(520,1040,.5,.15);dirty=true}
     else if(escaping){toast('TOO HOT','Lose the heat before you bring the cash in.','var(--red)');garageCd=4}
     else if(stars>0){if(cash>=400){cash-=400;stars=0;toast('FRESH PLATES','-$400 · Heat cleared','var(--teal)');blip(400,800,.3,.12);dirty=true}else toast('NEED $400','Fresh Coat won’t paint for free.','var(--red)');garageCd=4}}
   if(!mission)return;
-  if(mission.type==='delivery'){mission.timer-=dt;
-    if(near(P,mission.target,3.8)){const pay=Math.round((150+mission.dist*2.2+mission.timer*10)*(1+.25*chain)/10)*10;cash+=pay;chain++;chainT=45;
-      toast('DELIVERED','+'+money(pay)+(chain>1?' · chain x'+chain:''),'var(--mint)');flashFx('var(--mint)');blip(520,1040,.4,.15);mission=null;MK.obj.visible=false;depotCd=2;dirty=true}
-    else if(mission.timer<=0){toast('JOB FAILED','The package is late.','var(--red)');chain=0;mission=null;MK.obj.visible=false;depotCd=4}}
-  else if(mission.type==='heist'&&mission.stage==='crack'){
-    if(near(P,SPOT.bank,4.2)){mission.t+=dt;if(mission.t>2&&stars<2){addStars(2-stars);toast('ALARM','Cops are on the way. Keep cracking.','var(--red)')}if(Math.random()<dt*3)blip(900,700,.05,.05)}
-    else if(!near(P,SPOT.bank,30)){mission=null;toast('JOB ABANDONED','You walked away from the vault.','var(--red)');heistCd=30;return}
-    if(mission.t>=6){mission.stage='escape';if(stars<3)addStars(3-stars);MK.obj.position.set(SPOT.garage.x,0,SPOT.garage.z);MK.obj.visible=true;
-      toast('VAULT CRACKED','Lose the heat, then bring the cash to Fresh Coat.','var(--sun)');blip(300,900,.4,.15,'square')}}}
+  if(mission.tick(dt)){mission=null;MK.obj.visible=false}}
 
 /* ---------------- pickups ---------------- */
 function updatePickups(dt){const P=PT(),py=player.car?0:player.y+1;
@@ -925,9 +967,7 @@ function updateHUD(dt){const P=PT();
   const h=Math.floor(hour),m=Math.floor((hour-h)*60);setText('#clock',String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'));
   if(player.car)setHTML('#speed',Math.round(Math.abs(player.car.speed)*3.6)+'<small>KM/H · CAR '+Math.round(player.car.hp)+'%</small>');
   let k='FREE ROAM',t,s='',bar=-1;
-  if(mission&&mission.type==='delivery'){k='DELIVERY';t='Drop the package at the blue beam';s=Math.round(Math.hypot(mission.target.x-P.x,mission.target.z-P.z))+' m · '+Math.max(0,mission.timer).toFixed(1)+' s left';bar=mission.timer/mission.total}
-  else if(mission&&mission.type==='heist'){k='BANK JOB';if(mission.stage==='crack'){t=near(P,SPOT.bank,4.2)?'Cracking the vault…':'Get back in the red ring';bar=mission.t/6}
-    else{t=stars?'Lose the heat, then go to Fresh Coat':'Bring the cash to Fresh Coat Garage';s=Math.round(Math.hypot(SPOT.garage.x-P.x,SPOT.garage.z-P.z))+' m'+(stars?' · heat '+stars:'')}}
+  if(mission){({k,t,s,bar}=mission.hud())}
   else if(stars>0){k='HEAT';t='Lose the cops or pay $400 at the green G';s=evadeT>0?'Out of sight… stay hidden':'Break line of sight'}
   else{t=heistCd>0?'Bank is on lockdown for '+Math.ceil(heistCd)+' s':'Yellow D: delivery jobs · Red $: rob the bank';s=chain&&chainT>0?'Delivery chain x'+chain+' · next job in '+Math.ceil(chainT)+' s keeps it':'Gold gems hide on rooftops. Stack blocks to reach them. Green G: garage shop.'}
   setText('#objK',k);setText('#objT',t);setText('#objS',s);if(t!==objLast){objLast=t;objAge=0;if(!objPinned)el('#obj').classList.remove('mini')}else{objAge+=dt;if(objAge>10&&!objPinned)el('#obj').classList.add('mini')}el('#objBar').hidden=bar<0;if(bar>=0)el('#objBar i').style.width=clamp(bar,0,1)*100+'%';
