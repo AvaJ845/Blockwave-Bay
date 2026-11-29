@@ -30,17 +30,16 @@ Claims above were re-checked against the code and re-measured (see TESTING.md). 
 | Car exit placement tests only buildings/blocks, not other cars | Low | Open |
 | Pickups (21) and markers (4 x 3) are separate meshes, ~30 draws when near | Low (perf) | Open |
 
-## Open issues, ranked
+## v3.0 status of the open issues above
+All eleven v2.1 open issues are fixed in v3.0 except #11 (pickups and markers not batched). See [FELLOWS-ROAST.md](FELLOWS-ROAST.md) for the five-fellow review and CHANGELOG.md for details.
+
+## Open issues, ranked (after v3.0)
 | # | Issue | Proposed fix |
 |---|---|---|
-| 1 | Cops cannot catch a car at full speed; bust needs speed < 2.5 | Police v = 24 + 4 x stars (44 at 5) with catch-up boost when > 60 m; at 4+ stars add roadblocks (parked cruisers across a lane ahead on the player's road); bust if speed < 6 while touching a cruiser for 1.5 s |
-| 2 | Stealing a civilian car is free | +1 star if a ped is within 25 m or a car is within 40 m (witness), else 0; flee ped already spawned |
-| 3 | Heist auto-starts and is generous | Press-to-start prompt (E / CAR) in the ring; payout 1500 + 400 x stars; 3 stars at crack rising to 4 after 20 s; cooldown 180 s |
-| 4 | No cash sinks | Garage shop: engine tiers (+4 m/s top speed, $1.5k/$4k/$9k), respray without star clear, block packs; safehouse that sets respawn |
-| 5 | No pause menu | Esc / pause button: pauses `update`, shows controls, mute, reset save; auto-pause on `visibilitychange` |
-| 6 | Police stale nav node after `reroute`/chase toggles | Clear `c.nav`/`prevNav` when chase starts and when distance to `nav` grows for > 2 s |
-| 7 | Ped-hit stars: `hitCd` 4 s gates stars only | Add 1-star cap per 10 s for repeat ped hits and a cash penalty to make it a cost |
-| 8 | Aim raycast is AABB + three.js raycast; block keys are strings | DDA voxel walk over the `blocks` grid; integer keys `(x+2048)*2^20 + y*4096 + (z+2048)` to cut GC |
-| 9 | Per-frame DOM writes (`hidden`, classList, style) and `PT()` allocations | Cache last values like `setText`; reuse a single PT object |
-| 10 | Parked cars never respawn | In `upkeep`, refill `parkSpots` lots > 120 m away and out of view |
-| 11 | Pickups/markers not batched | InstancedMesh for gems; merge marker parts |
+| 1 | Cars and pedestrians still one draw call per part (about 70-90 draws near traffic) | InstancedMesh per car part with instanceColor; 5 instanced meshes for pedestrians (est. 40 draws total) |
+| 2 | Blocks drawn as full cubes, never culled | 16x16x16 chunk meshes with hidden-face removal; rebuild only the edited chunk |
+| 3 | Native-only expectations (Game Center, iCloud, haptics, native shell) | See [IOS-PORT.md](IOS-PORT.md) |
+| 4 | Owner email in early commits | `git filter-repo --mailmap` to the no-reply address and force push before making the repo public |
+| 5 | Text sizes are fixed px (no Dynamic Type) | rem-based HUD tied to `-apple-system-body` in a native shell |
+| 6 | Pickups and markers are separate meshes (~30 draws when near) | InstancedMesh for gems; merge marker parts |
+| 7 | Save is plain JSON (53 KB at 4,096 blocks) | Pack blocks into an Int16Array, store as base64 (about 6x smaller) |

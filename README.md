@@ -1,49 +1,59 @@
 # Blockwave Bay
 
-**BLUF:** An original voxel open-world crime sandbox that runs in any modern browser from one file (`index.html`, three.js r128, no build step). Sunset island city, traffic, wanted stars and police chases, delivery and bank jobs, rooftop gems, and block building. Desktop (mouse + keyboard) and phone (touch) are both first-class.
+**BLUF:** An original voxel open-world sandbox that runs in any modern browser with no build step and no third-party requests. Sunset island city, traffic, Heat (wanted level) and police chases, delivery and bank jobs, a garage shop, rooftop gems, and block building. Desktop (mouse + keyboard), phone (touch) and game controllers are all supported.
 
 ## Play
 - **Hosted:** published as a private claude.ai artifact. The link only works for people the owner has shared it with (page menu: Share).
-- **Local:** open `index.html` in a browser, or serve the folder (`npx serve .`) and open the URL. Needs network access to cdnjs (three.js) and Google Fonts (falls back to system fonts).
+- **Local:** serve the folder (`npx serve .`) and open the URL. `index.html` loads `vendor/three.min.js` from the same folder; fonts are embedded. Works offline once loaded.
 
 ## Controls
-| Action | Desktop | Touch |
-|---|---|---|
-| Move / steer | WASD or arrows | Left thumb (floating joystick, left 45% of screen) |
-| Look | Mouse (pointer lock; click canvas to lock) | Right thumb drag |
-| Run | Shift | Push joystick further |
-| Jump / handbrake | Space | JUMP (becomes BRAKE in a car) |
-| Enter / steal / exit car | E | CAR |
-| Break block | Left click or Q | BREAK |
-| Place block | Right click or F | BUILD |
-| Block colour | 1-6, mouse wheel | Tap the swatch to cycle |
-| Sound | SOUND button | SOUND button |
+| Action | Desktop | Touch | Controller |
+|---|---|---|---|
+| Move / steer | WASD or arrows | Left thumb (floating joystick) | Left stick |
+| Look | Mouse (click to lock) | Right thumb drag | Right stick |
+| Run | Shift | Push joystick further | Push stick further |
+| Jump / handbrake | Space | JUMP (BRAKE in a car) | A |
+| Gas / brake (in car) | W / S | Joystick up / down | RT / LT |
+| Use: cars, jobs, garage shop | E | USE | X |
+| Break / place block | Left / right click (Q / F) | BREAK / BUILD | LB / RB |
+| Block colour | 1-6, mouse wheel | Tap the swatch | Y |
+| Pause | P or Esc | Pause button (top left) | Start |
+
+The game pauses itself when the tab is hidden, the window loses focus, or the mouse lock is released.
 
 ## Features
-- 8x8 block island city, seeded generation (same city every load), beaches, parks, parking lots, neon.
-- Traffic AI on a road-node graph; police patrol, chase and bust; 0-5 wanted stars with line-of-sight evasion.
-- Jobs: delivery (yellow **D**, timed, pays by distance and time left), bank heist (red **$**, crack the vault, escape to the garage).
-- Fresh Coat Garage (green **G**): heist drop-off; clears stars for $400.
-- 14 street gems ($100) and 7 rooftop gems ($500, reach by stacking blocks); respawn after 120 s.
-- Block building: up to 4,096 blocks, 6 colours, drivable collision, saved locally.
-- Day/night cycle (8 real minutes per day) with gradient sky, stars, lit windows, neon at night.
-- WebAudio engine and siren synthesis; no audio files.
-- Progress (cash + blocks) saved to `localStorage` key `blockwave_v1`.
+- 8x8 block island city, seeded (same city every load), beaches, parks, parking lots, neon.
+- Traffic on a road-node graph with one-car-at-a-time intersections. Pedestrians dodge speeding cars.
+- **Heat 0-5:** rises when you hit pedestrians, ram or steal police cars, or are seen jacking a car. Cops see you only with line of sight, radio your last known position, split into chase / cut-off / flank roles, and set roadblocks at Heat 3+. Lose them, or pay $400 at the garage.
+- **Jobs (press USE in the ring):** delivery (yellow **D**, timed, chain bonus +25% per consecutive job) and bank heist (red **$**: alarm trips, 3 Heat, cash only lands at the garage once Heat is 0).
+- **Fresh Coat Garage (green G):** clears Heat for $400; on foot with no Heat, opens the shop: engine tunes (top speed 42 to 60 m/s), armor (crash damage to 35%), repairs.
+- Car damage: hard crashes wear the car down; at 0% it is wrecked.
+- 14 street gems ($100) and 7 rooftop gems ($500, reach by stacking blocks).
+- Block building: up to 4,096 blocks, 6 colours, solid to cars and players, saved locally.
+- Day/night cycle, gradient sky, lit windows, neon. WebAudio engine and siren synthesis.
+- Pause menu: resume, sound, how to play, start over.
+- Save in `localStorage` key `blockwave_v1` (cash, upgrades, blocks).
 
 ## Repo layout
 | Path | What |
 |---|---|
-| `index.html` | The whole game: CSS HUD, DOM, and one IIFE script |
-| `tests/` | Playwright verification scripts and harness ([docs/TESTING.md](docs/TESTING.md)) |
-| `docs/ARCHITECTURE.md` | Code map, constants, per-frame update order |
-| `docs/REVIEW.md` | Review findings, before/after measurements, ranked open issues |
+| `index.html` | The whole game: CSS (with embedded fonts), HUD markup, one IIFE script |
+| `vendor/three.min.js` | three.js r128 (MIT, see `vendor/three.LICENSE`) |
+| `tests/` | Playwright verification scripts and harness |
+| `docs/ARCHITECTURE.md` | Code map, constants, per-frame order, save format |
+| `docs/REVIEW.md` | All review findings with before/after numbers and what is still open |
+| `docs/FELLOWS-ROAST.md` | Five-specialist review (interface, AI, privacy, App Store, performance) and the fixes |
+| `docs/IOS-PORT.md` | What a native iOS release still needs |
 | `docs/TESTING.md` | How to run tests and the latest results |
 | `CHANGELOG.md` | Version history |
 
-## Tests (short form)
+## Tests
 ```
-npm i                         # three@0.128.0 for offline test runs
-npm i -g playwright && npx playwright install chromium   # if not already installed
+npm i                                   # three@0.128.0 for the harness
+npm i -g playwright && npx playwright install chromium   # if not installed
 npm test
 ```
 Details and caveats: [docs/TESTING.md](docs/TESTING.md).
+
+## Credits
+three.js (MIT). Bungee and Inter fonts (SIL Open Font License), embedded from Fontsource.

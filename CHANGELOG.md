@@ -1,5 +1,48 @@
 # Changelog
 
+## v3.0 (2026-11-29)
+**BLUF:** Fixes every browser-fixable finding from the five-fellow roast ([docs/FELLOWS-ROAST.md](docs/FELLOWS-ROAST.md)) plus gameplay round 2. No third-party requests; pause and interruptions handled; smarter police and traffic; a reason to spend cash.
+
+Gameplay
+- Wanted level renamed **Heat** (HEAT n label + filled/outline pips); BUSTED renamed **CAUGHT**.
+- Police speed 24 + 3.6 x Heat (42 m/s at 5). Caught when slow near a cruiser, when two cruisers box you in, or when your car is wrecked.
+- Roadblocks (two cruisers across the road ahead) from Heat 3, every 30 s down to 14 s.
+- Car damage and wrecks; repairs at the garage.
+- Car theft raises Heat by 1 when a pedestrian (28 m) or cop (50 m) witnesses it. Pedestrian hits: Heat cooldown 4 s to 1.5 s.
+- Jobs start with USE (E / USE / X) instead of on walk-in.
+- Bank job: alarm at 2 s (Heat 2), Heat 3 when cracked, cash only lands at the garage at Heat 0; pays $2,500; cooldown 240 s.
+- Delivery timer d/20 + 10 s (was d/13 + 16); chain bonus +25% per consecutive delivery within 45 s.
+- Garage shop: engine tunes ($1.5k/$4k/$9k, top speed 42 to 60 m/s), armor ($2k/$5k, crash damage 60%/35%), repairs ($150).
+- Pedestrians pop into blocks when hit (no ragdoll); sparks on crashes; block debris on break.
+- Parked cars respawn in their lots when out of view.
+
+AI
+- Police roles: chase predicted position / cut off ahead / flank. Line-of-sight checks for both seeing and beelining; last-known-position search; heat gain radios the player's position.
+- Traffic: one car at a time per intersection (reservation map).
+- Pedestrians step aside from speeding cars.
+
+Interface and accessibility
+- Pause menu (resume, sound, how to play, start over) with pause button, P/Esc, controller Start; auto-pause on hidden tab, window blur, pointer-lock loss; audio suspended and rendering stopped while paused.
+- Landscape title layout; objective collapses after 10 s (tap to pin); edge-flash feedback; ARIA roles, labels and live regions; colour swatch caption; police as squares on the minimap; reduced motion slows flashing.
+- Controller support (Gamepad API).
+- USE button replaces CAR on touch; sound toggle moved into the pause menu.
+
+Privacy and offline
+- three.js vendored to `vendor/three.min.js`; Bungee and Inter embedded as base64 WOFF2. No CDN or Google requests.
+- Commits now use the GitHub no-reply address.
+
+Performance
+- Integer block keys; block-collision checks gated by the blocks' bounding box.
+- Voxel DDA aim raycast; incremental block add/remove.
+- Title screen capped near 30 fps; adaptive pixel ratio; peds and cars culled by camera distance; single-sided marker beams.
+
+Fixes found while testing
+- Garage shop hint and USE no longer trigger from rooftops.
+- The game no longer re-pauses right after resume when the browser reports its own pointer-lock release late.
+- Exiting a car avoids spawning inside another car.
+
+Tests: new T11-T17 (pause, shop, wreck, roadblock, voxel ray, particles, heat label); T5/T6 updated for witnesses and press-to-start; harness serves `vendor/three.min.js`.
+
 ## v2.1 (2026-11-29)
 **BLUF:** Review pass. Three low-risk input/audio fixes, a runnable test harness, and full docs. No gameplay or visual changes.
 

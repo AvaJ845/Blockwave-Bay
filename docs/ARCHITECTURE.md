@@ -74,3 +74,21 @@ Then `loop` runs `updateSky(dt)` and `renderer.render`. Title screen runs `title
 
 ## Save format
 `localStorage['blockwave_v1'] = {"cash": number, "blocks": [[x, y, z, colourIndex], ...]}`. `load()` clamps cash to 0..1e9, drops non-integer or out-of-range blocks (y 0-90, |x|,|z| <= 2000), wraps colour index into 0..5, caps at 4,096; any exception yields an empty world. Saved on change (throttled), `pagehide`, and `visibilitychange` hidden.
+
+## v3.0 additions
+| System | Functions / state | Notes |
+|---|---|---|
+| Pause and lifecycle | `pause`, `resume`, `paused`, `frozen`, `lockedAt`, `wasLocked` | Loop skips `update` and renders once when paused; AudioContext suspended; unlock events the game caused itself are ignored |
+| Interact | `interact` | Job rings, then garage shop (on foot, ground level, Heat 0), then `toggleCar` |
+| Garage shop | `up {engine, armor}`, `ENG_COST`, `ARM_COST`, `ARMOR`, `openShop`, `renderShop`, `buy`, `shopCar` | Engine raises the top-speed asymptote 42 + 6 x tier; armor scales `damageCar` |
+| Car damage | `c.hp`, `c.wrecked`, `damageCar`, material `VCW` | Wall hits above 10 m/s and player car collisions above 6 m/s |
+| Heat | `updateWanted`, `lastSeen`, `seenNow`, `hasLOS`, `segBox`, `spawnRoadblock`, `policeSerial` | LOS = 2D segment vs ground-building AABBs (`groundB`, built lazily) |
+| Police | `policeAI`, `navStep`, `c.role`, `c.flank`, `c.wander` | Roles 0 chase lead point, 1 cut off ahead, 2 flank |
+| Traffic | `trafficAI`, `resv`, `c.heldK` | Node reservation, key `i*16+j`, released 8 m into the next segment |
+| Missions | `startDelivery`, `startHeist`, `chain`, `chainT` | Press-to-start; heist completes only at Heat 0 |
+| Particles | `poof`, `updateParts`, `partMesh` (160 instances) | Pedestrian pops, sparks, block debris |
+| Blocks | `bkey` (integer), `addBlock`, `removeBlock`, `writeInst`, `bb`, `voxelRay` | Swap-remove keeps the instance buffer dense |
+| Gamepad | `gp`, `pollPad` | Standard mapping; polled every frame, including while paused (Start) |
+| Perf | `MAXDPR`, `dpr`, frame-time averaging in `loop` | Pixel ratio steps 0.25 every 90 frames between 1.0 and max |
+
+Save format (v3): `{"cash": n, "up": {"engine": 0-3, "armor": 0-2}, "blocks": [[x, y, z, colourIndex], ...]}`. Older saves without `up` load with no upgrades.
