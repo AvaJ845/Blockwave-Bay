@@ -27,3 +27,11 @@
 
 ## Good first tasks
 See the open issues table in [docs/REVIEW.md](docs/REVIEW.md): instanced cars and pedestrians, chunked block meshes, packed saves.
+
+## Note on v3.1
+This file was written on `develop` at the same time three fixes (doctype/viewport, shareable
+city seed, mission generalization, stunt scoring) were pushed straight to `main` via an
+ad hoc `dev` branch - no feature branches, no PRs, no CHANGELOG entries as they landed.
+`main` was fully tested at every step and nothing in it is broken, but v3.1 did not follow
+the process above. Starting now, it does: new work goes through `feature/<short-name>` ->
+PR into `develop` -> a `Release vX.Y` PR into `main`.

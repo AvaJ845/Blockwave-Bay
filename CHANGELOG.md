@@ -1,7 +1,14 @@
 # Changelog
 
-## Unreleased
-- Branching workflow: `develop` integration branch, feature branches, release PRs into `main` (see CONTRIBUTING.md).
+## v3.1 (2026-11-29)
+**BLUF:** First release with a real public link. Ships the page itself correctly, adds a shareable city seed, and lands the first new gameplay feature since v3.0.
+
+- Fix: `index.html` now ships as a real document (`<!doctype>`, `<html lang>`, `<meta charset>`, `<meta viewport>`, `<head>`/`<body>`). The Playwright test harness no longer has to inject this before testing, so test results now reflect the file that actually ships.
+- Shareable cities: a `?seed=` link reopens the same city layout; the seed is otherwise persisted per browser (an existing save keeps its original city). Pause menu's "Share this city" copies the link and shares/downloads a screenshot (`preserveDrawingBuffer` on the renderer). "Start over" is now "New city" and rerolls the seed.
+- Missions generalized: `startDelivery`/`startHeist` now return objects exposing `tick(dt)`/`hud()`; `updateMissions`/`updateHUD` dispatch through those instead of branching on `mission.type`, so a future third mission type (e.g. a race) doesn't require touching either function.
+- Added stunt/jump scoring: airtime off anything (a jump, a rooftop fall, or a ramp built from blocks) pays out on landing above a 0.5s threshold, capped at $500. Best-ever airtime (`bestJump`) persists in the save and calls out a new record.
+- Branching workflow adopted: `develop` integration branch, feature branches, release PRs into `main` (see CONTRIBUTING.md). This release itself predates that process being followed end-to-end - see CONTRIBUTING.md's note on the gap.
+- Published: GitHub Pages now serves `main` at https://avaj845.github.io/Blockwave-Bay/ - the first link anyone can open without being added to a share list.
 
 ## v3.0 (2026-11-29)
 **BLUF:** Fixes every browser-fixable finding from the five-fellow roast ([docs/FELLOWS-ROAST.md](docs/FELLOWS-ROAST.md)) plus gameplay round 2. No third-party requests; pause and interruptions handled; smarter police and traffic; a reason to spend cash.
