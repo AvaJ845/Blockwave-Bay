@@ -14,8 +14,7 @@ function threePath() {
   for (const c of cands) if (fs.existsSync(c)) return c;
   throw new Error('three.js r128 not found. Run `npm i` (three@0.128.0) or set THREE_JS=/path/to/three.min.js');
 }
-const HTML = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body>' +
-  fs.readFileSync(build(), 'utf8') + '</body></html>';
+const HTML = fs.readFileSync(build(), 'utf8');
 const THREE_JS = fs.readFileSync(threePath(), 'utf8');
 const LAUNCH = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] };
 fs.mkdirSync(OUT_DIR, { recursive: true });
