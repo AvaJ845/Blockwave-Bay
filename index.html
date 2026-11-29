@@ -508,14 +508,16 @@ const up={engine:0,armor:0};const ENG_COST=[1500,4000,9000],ARM_COST=[2000,5000]
 let paused=false,shopOpen=false,frozen=false,chain=0,chainT=0,objLast='',objAge=0,objPinned=false,padUsed=false,wasLocked=false;
 let cash=250,stars=0,evadeT=0,bustT=0,bustedT=0,spawnCd=0,hitCd=0,shake=0,time=0,started=false,dirty=false,saveT=0;
 let mission=null,depotCd=0,heistCd=0,garageCd=0;
+let airT=0,bestJump=0; // stunt scoring: airtime off anything, including a block ramp you built
 let yaw=Math.PI,pitch=.28,camDist=6,lastLook=-10;
 function load(){try{const s=JSON.parse(localStorage.getItem('blockwave_v1')||'null');if(!s||typeof s!=='object')return;
   cash=Number.isFinite(+s.cash)?Math.max(0,Math.min(1e9,Math.round(+s.cash))):250;
+  bestJump=Number.isFinite(+s.bestJump)?Math.max(0,+s.bestJump):0;
   if(s.up&&typeof s.up==='object'){up.engine=clamp(Math.floor(+s.up.engine)||0,0,3);up.armor=clamp(Math.floor(+s.up.armor)||0,0,2)}
   (Array.isArray(s.blocks)?s.blocks:[]).slice(0,MAXB).forEach(b=>{if(!Array.isArray(b))return;const x=+b[0],y=+b[1],z=+b[2];let ci=+b[3];
     if(![x,y,z].every(Number.isInteger)||y<0||y>90||Math.abs(x)>2000||Math.abs(z)>2000)return;if(!Number.isInteger(ci))ci=0;ci=((ci%BLOCKS.length)+BLOCKS.length)%BLOCKS.length;
     blocks.set(bkey(x,y,z),{x,y,z,ci})})}catch(e){blocks.clear()}}
-function save(){try{localStorage.setItem('blockwave_v1',JSON.stringify({cash,up,blocks:blockList.map(b=>[b.x,b.y,b.z,b.ci])}))}catch(e){}}
+function save(){try{localStorage.setItem('blockwave_v1',JSON.stringify({cash,up,bestJump,blocks:blockList.map(b=>[b.x,b.y,b.z,b.ci])}))}catch(e){}}
 load();try{rebuildBlocks()}catch(e){blocks.clear();rebuildBlocks()}
 
 // spawn world entities
@@ -727,10 +729,17 @@ function walkPlayer(dt){let mx=0,mz=0,run=false;
   const bs=nearBoxes(player.x,player.y,player.z),inside=hitBox(bs,player.x,player.y,player.z);
   const nx=player.x+vx*dt;if(inside||!hitBox(bs,nx,player.y,player.z))player.x=nx;
   const nz=player.z+vz*dt;if(inside||!hitBox(bs,player.x,player.y,nz))player.z=nz;
+  const wasGround=player.onGround;
   const dy=player.vy*dt,steps=Math.max(1,Math.ceil(Math.abs(dy)/.4));player.onGround=false;
   for(let s=0;s<steps;s++){const ny=player.y+dy/steps,b=inside?null:hitBox(bs,player.x,ny,player.z);
     if(b){if(player.vy<0){player.y=b.maxY;player.onGround=true}else player.y=b.minY-1.8001;player.vy=0;break}
     player.y=ny;if(player.y<=0){player.y=0;player.vy=0;player.onGround=true;break}}
+  // stunt scoring: any airtime counts, including off a ramp stacked from blocks
+  if(!player.onGround)airT+=dt;
+  else if(!wasGround&&airT>.5){const pay=Math.min(500,Math.round(airT*40));cash+=pay;dirty=true;
+    const record=airT>bestJump;if(record)bestJump=airT;
+    toast(record?'NEW BEST STUNT':'STUNT JUMP',airT.toFixed(2)+'s airborne · +'+money(pay),'var(--teal)');blip(700,1200,.3,.12);airT=0}
+  else airT=0;
   player.x=clamp(player.x,LO,HI);player.z=clamp(player.z,LO,HI);
   for(const c of cars){const dx=player.x-c.x,dz=player.z-c.z,d=Math.hypot(dx,dz);if(d<1.9&&player.y<1.6&&d>1e-4){player.x=c.x+dx/d*1.9;player.z=c.z+dz/d*1.9;
     if(Math.abs(c.speed)>6&&player.hurtT<=0){player.hurtT=.7;player.kx=dx/d*9;player.kz=dz/d*9;player.vy=6;shake=.5;blip(160,60,.2,.2,'square')}}}
