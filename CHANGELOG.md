@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Branching workflow: `develop` integration branch, feature branches, release PRs into `main` (see CONTRIBUTING.md).
+
 ## v3.0 (2026-11-29)
 **BLUF:** Fixes every browser-fixable finding from the five-fellow roast ([docs/FELLOWS-ROAST.md](docs/FELLOWS-ROAST.md)) plus gameplay round 2. No third-party requests; pause and interruptions handled; smarter police and traffic; a reason to spend cash.
 

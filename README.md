@@ -46,6 +46,7 @@ The game pauses itself when the tab is hidden, the window loses focus, or the mo
 | `docs/IOS-PORT.md` | What a native iOS release still needs |
 | `docs/TESTING.md` | How to run tests and the latest results |
 | `CHANGELOG.md` | Version history |
+| `CONTRIBUTING.md` | Branches, PR checklist, release steps |
 
 ## Tests
 ```
