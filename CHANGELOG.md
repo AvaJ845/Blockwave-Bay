@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.3 (2026-11-29)
+**BLUF:** "Share this city" now shares your build too, not just the city it's built in.
+
+- Shareable builds: the `?seed=` link now also carries a `?build=` when you've placed anything, packed compactly (6 bytes/block, base64url) rather than as plain JSON. Opening someone else's build link shows it for that visit only - your own save is read back and rewritten unchanged on every autosave while viewing one, so a friend's link can never overwrite what you've actually built. A "SHARED BUILD" toast replaces the normal welcome message in that state.
+- `README.md` brought up to date: the live Pages URL, the seed/share system, stunt scoring, and glass/glow block materials are now all documented there (they'd shipped in earlier releases without a README update).
+- Two new permanent tests (`V22`, `V23`) cover the encode/decode round-trip and the own-save-protection path end to end.
+
 ## v3.2 (2026-11-29)
 **BLUF:** First release built through the documented `feature/` -> `develop` -> release PR workflow. Closes two more Fellows-roast findings: block materials now match their names, and the gamepad stops polling at full rate while paused.
 

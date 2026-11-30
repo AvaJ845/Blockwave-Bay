@@ -8,7 +8,8 @@ const HOOK = 'window.__g={get player(){return player},cars,peds,get stars(){retu
   'get cash(){return cash},set cash(v){cash=v},get mission(){return mission},get bustedT(){return bustedT},' +
   'busted,toggleCar,renderer,SPOT,joy,get heistCd(){return heistCd},set heistCd(v){heistCd=v},' +
   'interact,addStars,damageCar,spawnRoadblock,addBlock,removeBlock,voxelRay,blocks,up,poof,parts,pause,resume,' +
-  'get paused(){return paused},get shopOpen(){return shopOpen},get lastSeen(){return lastSeen},get blockCount(){return blockList.length}};\n';
+  'get paused(){return paused},get shopOpen(){return shopOpen},get lastSeen(){return lastSeen},get blockCount(){return blockList.length},' +
+  'encodeBuild,decodeBuild,get viewingSharedBuild(){return viewingSharedBuild},get blockList(){return blockList},get citySeed(){return citySeed}};\n';
 function build() {
   const src = fs.readFileSync(SRC, 'utf8');
   const i = src.lastIndexOf(ANCHOR);
