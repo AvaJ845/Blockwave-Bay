@@ -3,7 +3,7 @@
 **BLUF:** An original voxel open-world sandbox that runs in any modern browser with no build step and no third-party requests. Sunset island city, traffic, Heat (wanted level) and police chases, delivery and bank jobs, a garage shop, rooftop gems, and block building. Desktop (mouse + keyboard), phone (touch) and game controllers are all supported.
 
 ## Play
-- **Hosted:** published as a private claude.ai artifact. The link only works for people the owner has shared it with (page menu: Share).
+- **Hosted:** https://avaj845.github.io/Blockwave-Bay/ — GitHub Pages serving `main`, no build step. Anyone can open it.
 - **Local:** serve the folder (`npx serve .`) and open the URL. `index.html` loads `vendor/three.min.js` from the same folder; fonts are embedded. Works offline once loaded.
 
 ## Controls
@@ -22,17 +22,19 @@
 The game pauses itself when the tab is hidden, the window loses focus, or the mouse lock is released.
 
 ## Features
-- 8x8 block island city, seeded (same city every load), beaches, parks, parking lots, neon.
+- 8x8 block island city. Seeded: a `?seed=` link reopens the exact same layout; otherwise your city is yours (picked once, remembered) until you choose "New city" in the pause menu. Beaches, parks, parking lots, neon.
 - Traffic on a road-node graph with one-car-at-a-time intersections. Pedestrians dodge speeding cars.
 - **Heat 0-5:** rises when you hit pedestrians, ram or steal police cars, or are seen jacking a car. Cops see you only with line of sight, radio your last known position, split into chase / cut-off / flank roles, and set roadblocks at Heat 3+. Lose them, or pay $400 at the garage.
 - **Jobs (press USE in the ring):** delivery (yellow **D**, timed, chain bonus +25% per consecutive job) and bank heist (red **$**: alarm trips, 3 Heat, cash only lands at the garage once Heat is 0).
+- **Stunts:** any airtime over half a second - a jump, a rooftop fall, or off a ramp you built - pays out on landing (up to $500). Best-ever airtime is tracked and called out with its own toast.
 - **Fresh Coat Garage (green G):** clears Heat for $400; on foot with no Heat, opens the shop: engine tunes (top speed 42 to 60 m/s), armor (crash damage to 35%), repairs.
 - Car damage: hard crashes wear the car down; at 0% it is wrecked.
 - 14 street gems ($100) and 7 rooftop gems ($500, reach by stacking blocks).
-- Block building: up to 4,096 blocks, 6 colours, solid to cars and players, saved locally.
+- Block building: up to 4,096 blocks, 6 colours, solid to cars and players, saved locally. Glass is actually see-through; Gold and Neon actually glow, brighter after dark.
+- **Share this city (pause menu):** copies a link that reopens your city, and - if you've built anything - your build too, plus a screenshot. Opening someone else's link shows their build for that visit only; your own save is never overwritten.
 - Day/night cycle, gradient sky, lit windows, neon. WebAudio engine and siren synthesis.
-- Pause menu: resume, sound, how to play, start over.
-- Save in `localStorage` key `blockwave_v1` (cash, upgrades, blocks).
+- Pause menu: resume, sound, how to play, share this city, new city.
+- Save in `localStorage` key `blockwave_v1` (cash, upgrades, best stunt, blocks).
 
 ## Repo layout
 | Path | What |
