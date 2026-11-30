@@ -31,6 +31,30 @@ const { chromium, devices } = loadPlaywright();
     P.y = 0; return hidden;
   });
   console.log('V21b_rooftop_hint_hidden', hint);
-  console.log('page_errors', JSON.stringify(s.errs.concat(m.errs)));
+
+  // V22: encodeBuild/decodeBuild round-trip (the ?build= link encoding)
+  const r22 = await openGame(b, {}); await r22.p.waitForSelector('#play:not([disabled])', { timeout: 30000 });
+  const roundtrip = await r22.p.evaluate(() => {
+    const g = __g, blocks = [{ x: -5, y: 0, z: 2000, ci: 0 }, { x: 10, y: 90, z: -2000, ci: 5 }, { x: 0, y: 1, z: 0, ci: 2 }];
+    const decoded = g.decodeBuild(g.encodeBuild(blocks));
+    return { lenMatch: decoded.length === blocks.length, sameShape: JSON.stringify(decoded) === JSON.stringify(blocks) };
+  });
+  console.log('V22_build_roundtrip', JSON.stringify(roundtrip));
+
+  // V23: opening a friend's ?build= link shows their blocks for this visit only -
+  // your own save (pre-existing before the link was opened) is never overwritten,
+  // even if you place/break blocks while viewing theirs.
+  const ownBlocks = [[1, 0, 1, 2]];
+  const sharedBlocks = [{ x: 10, y: 1, z: 10, ci: 0 }, { x: 11, y: 1, z: 10, ci: 1 }, { x: 12, y: 1, z: 10, ci: 2 }];
+  const encoded = await r22.p.evaluate((blocks) => __g.encodeBuild(blocks), sharedBlocks);
+  const r23 = await openGame(b, {}, { navigate: false, initSave: JSON.stringify({ cash: 50, blocks: ownBlocks }) });
+  await r23.p.goto('http://game.test/?seed=777&build=' + encoded);
+  await r23.p.waitForSelector('#play:not([disabled])', { timeout: 30000 }); await r23.p.click('#play'); await wait(600);
+  const viewing = await r23.p.evaluate(() => ({ viewingSharedBuild: __g.viewingSharedBuild, blockCount: __g.blockCount, toast: document.querySelector('#toast .b').textContent }));
+  await r23.p.evaluate(() => { __g.addBlock({ x: 999, y: 1, z: 999, ci: 0 }); __g.pause(); }); await wait(300);
+  const ownSaveAfter = await r23.p.evaluate(() => JSON.parse(localStorage.getItem('blockwave_v1')).blocks);
+  console.log('V23_shared_build_protects_own_save', JSON.stringify({ ...viewing, ownSaveUnchanged: JSON.stringify(ownSaveAfter) === JSON.stringify(ownBlocks) }));
+
+  console.log('page_errors', JSON.stringify(s.errs.concat(m.errs, r22.errs, r23.errs)));
   await b.close();
 })().catch(e => { console.error(e); process.exit(1); });
