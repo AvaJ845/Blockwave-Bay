@@ -476,17 +476,32 @@ let lastCar=null;
 const BLOCKS=[{n:'Stucco',c:0xf7a1c4},{n:'Teal',c:0x2ec4b6},{n:'Sand',c:0xf0d8a2},{n:'Glass',c:0x9ad1ff},{n:'Gold',c:0xffc93c},{n:'Neon',c:0xff3fa4}];
 const blockColors=BLOCKS.map(b=>new THREE.Color(b.c));
 const MAXB=4096;
-const blockMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),L({map:TX.block}),MAXB);
-blockMesh.setColorAt(0,blockColors[0]);blockMesh.count=0;blockMesh.frustumCulled=false;blockMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(blockMesh);
+// Three render pools so Glass can actually be see-through and Gold/Neon can actually
+// glow, while the three plain colors keep one cheap opaque InstancedMesh like before.
+// ci (0-5) still indexes BLOCKS directly for save compatibility; poolOf() just routes
+// each placed block to the right mesh.
+const poolOf=ci=>ci===3?'glass':ci>=4?'glow':'solid';
+const glowMat=L({map:TX.block,emissive:0xffffff,emissiveIntensity:.3});
+const blockMats={solid:L({map:TX.block}),glass:L({map:TX.block,transparent:true,opacity:.5,depthWrite:true}),glow:glowMat};
+const blockPools={
+  solid:{mesh:new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),blockMats.solid,MAXB),list:[]},
+  glass:{mesh:new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),blockMats.glass,MAXB),list:[]},
+  glow:{mesh:new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),blockMats.glow,MAXB),list:[]}};
+for(const p of Object.values(blockPools)){p.mesh.count=0;p.mesh.frustumCulled=false;p.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(p.mesh)}
 const blocks=new Map();let blockList=[];let selBlock=0;
 const bkey=(x,y,z)=>((x+2048)*4096+(z+2048))*128+y;
 const bb={x0:1e9,x1:-1e9,z0:1e9,z1:-1e9};function growBB(b){if(b.x<bb.x0)bb.x0=b.x;if(b.x+1>bb.x1)bb.x1=b.x+1;if(b.z<bb.z0)bb.z0=b.z;if(b.z+1>bb.z1)bb.z1=b.z+1}
-function rebuildBlocks(){blockList=[...blocks.values()];blockList.forEach((b,i)=>{b.i=i;growBB(b);dummy.position.set(b.x+.5,b.y+.5,b.z+.5);dummy.rotation.set(0,0,0);dummy.updateMatrix();blockMesh.setMatrixAt(i,dummy.matrix);blockMesh.setColorAt(i,blockColors[b.ci])});
-  blockMesh.count=blockList.length;blockMesh.instanceMatrix.needsUpdate=true;if(blockMesh.instanceColor)blockMesh.instanceColor.needsUpdate=true;dirty=true}
-function writeInst(b){dummy.position.set(b.x+.5,b.y+.5,b.z+.5);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();blockMesh.setMatrixAt(b.i,dummy.matrix);blockMesh.setColorAt(b.i,blockColors[b.ci])}
-function flagBlocks(){blockMesh.count=blockList.length;blockMesh.instanceMatrix.needsUpdate=true;if(blockMesh.instanceColor)blockMesh.instanceColor.needsUpdate=true;dirty=true}
-function addBlock(b){blocks.set(bkey(b.x,b.y,b.z),b);b.i=blockList.length;blockList.push(b);growBB(b);writeInst(b);flagBlocks()}
-function removeBlock(b){blocks.delete(bkey(b.x,b.y,b.z));const last=blockList.pop();if(last!==b){blockList[b.i]=last;last.i=b.i;writeInst(last)}flagBlocks()}
+function writeInst(b){const pool=blockPools[b.pool];dummy.position.set(b.x+.5,b.y+.5,b.z+.5);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();pool.mesh.setMatrixAt(b.pi,dummy.matrix);pool.mesh.setColorAt(b.pi,blockColors[b.ci])}
+function flagPool(pool){pool.mesh.count=pool.list.length;pool.mesh.instanceMatrix.needsUpdate=true;if(pool.mesh.instanceColor)pool.mesh.instanceColor.needsUpdate=true}
+function rebuildBlocks(){blockList=[...blocks.values()];for(const p of Object.values(blockPools))p.list.length=0;
+  blockList.forEach((b,i)=>{b.i=i;growBB(b);b.pool=poolOf(b.ci);const pool=blockPools[b.pool];b.pi=pool.list.length;pool.list.push(b);writeInst(b)});
+  for(const p of Object.values(blockPools))flagPool(p);dirty=true}
+function addBlock(b){blocks.set(bkey(b.x,b.y,b.z),b);b.i=blockList.length;blockList.push(b);growBB(b);
+  b.pool=poolOf(b.ci);const pool=blockPools[b.pool];b.pi=pool.list.length;pool.list.push(b);writeInst(b);flagPool(pool);dirty=true}
+function removeBlock(b){blocks.delete(bkey(b.x,b.y,b.z));
+  const lastG=blockList.pop();if(lastG!==b){blockList[b.i]=lastG;lastG.i=b.i}
+  const pool=blockPools[b.pool],lastP=pool.list.pop();if(lastP!==b){pool.list[b.pi]=lastP;lastP.pi=b.pi;writeInst(lastP)}
+  flagPool(pool);dirty=true}
 const hl=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02,1.02,1.02)),new THREE.LineBasicMaterial({color:0xffffff}));hl.visible=false;scene.add(hl);
 
 /* ---------------- markers & pickups ---------------- */
@@ -558,7 +573,7 @@ $('#shareBtn').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(link);setState('City link copied.')}catch(e){setState(link)}
   if(file){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='blockwave-bay.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}});
 let resetArm=0;$('#resetBtn').addEventListener('click',()=>{if(Date.now()-resetArm>4000){resetArm=Date.now();$('#resetState').textContent='Tap again to confirm';return}
-  resetArm=0;cash=250;up.engine=up.armor=0;blocks.clear();blockList=[];blockMesh.count=0;flagBlocks();save();dirty=false;
+  resetArm=0;cash=250;up.engine=up.armor=0;blocks.clear();blockList=[];for(const p of Object.values(blockPools)){p.list.length=0;p.mesh.count=0}save();dirty=false;
   try{localStorage.setItem('blockwave_seed',String((Math.random()*2147483647)|0))}catch(e){}
   $('#resetState').textContent='Loading a new island…';location.href=location.pathname});
 function openShop(){shopOpen=true;releaseInput();renderShop();$('#shop').hidden=false;$('#shopClose').focus();if(document.pointerLockElement){wasLocked=false;document.exitPointerLock()}}
@@ -942,7 +957,7 @@ function updateSky(dt){hour=(hour+dt*.05)%24;const th=(hour-6)/24*Math.PI*2,el=M
   hemi.intensity=.32+.5*dayF;
   if(el>-.05){sunL.position.copy(sunDir).multiplyScalar(100);sunL.color.copy(warm).lerp(white,s2);sunL.intensity=.25+.75*dayF}
   else{sunL.position.set(-sunDir.x*100,60,-sunDir.z*100);sunL.color.copy(moon);sunL.intensity=.28}
-  facadeMats.forEach(m=>m.emissiveIntensity=nightF*1.1);CM.head.emissiveIntensity=.2+nightF*1.6;CM.tail.emissiveIntensity=.4+nightF;
+  facadeMats.forEach(m=>m.emissiveIntensity=nightF*1.1);CM.head.emissiveIntensity=.2+nightF*1.6;CM.tail.emissiveIntensity=.4+nightF;glowMat.emissiveIntensity=.25+nightF*1.25;
   neonMats.forEach(m=>m.color.copy(m.userData.base).multiplyScalar(.5+.5*nightF));
   starMat.opacity=nightF*.9;
   sky.position.copy(camera.position);starPts.position.copy(camera.position);
@@ -1015,8 +1030,10 @@ function titleUpdate(dt){for(const c of cars){if(c.mode==='traffic')trafficAI(c,
   player.mesh.position.set(player.x,player.y,player.z)}
 let last=performance.now();
 const MAXDPR=Math.min(window.devicePixelRatio||1,isTouch?1.5:2);let dpr=MAXDPR,ftAcc=0,ftN=0;
-function loop(now){requestAnimationFrame(loop);if(!started&&now-last<30)return;const raw=(now-last)/1000,dt=Math.min(.05,Math.max(0,raw));last=now;pollPad(dt);
-  if(started&&(paused||shopOpen)){if(!frozen){frozen=true;renderer.render(scene,camera)}return}frozen=false;time+=dt;
+let padPollT=0; // while paused/shopping, poll the gamepad at ~8 Hz (just for the unpause edge) instead of every frame
+function loop(now){requestAnimationFrame(loop);if(!started&&now-last<30)return;const raw=(now-last)/1000,dt=Math.min(.05,Math.max(0,raw));last=now;
+  if(started&&(paused||shopOpen)){padPollT-=raw;if(padPollT<=0){padPollT=.12;pollPad(dt)}if(!frozen){frozen=true;renderer.render(scene,camera)}return}
+  frozen=false;time+=dt;pollPad(dt);
   if(started)update(dt);else titleUpdate(dt);updateSky(dt);updateParts(dt);renderer.render(scene,camera);
   if(started&&raw<.25){ftAcc+=raw;ftN++;if(ftN>=90){const avg=ftAcc/ftN;ftAcc=0;ftN=0;
     const nd=avg>.022?Math.max(1,dpr-.25):avg<.0145?Math.min(MAXDPR,dpr+.25):dpr;if(nd!==dpr){dpr=nd;renderer.setPixelRatio(dpr);resize()}}}}
