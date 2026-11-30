@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.2 (2026-11-29)
+**BLUF:** First release built through the documented `feature/` -> `develop` -> release PR workflow. Closes two more Fellows-roast findings: block materials now match their names, and the gamepad stops polling at full rate while paused.
+
+- Glass/Gold/Neon block materials: blocks now render across three InstancedMesh pools (solid / glass / glow) instead of one. Glass is actually transparent; Gold and Neon actually glow, brighter at night via the same `nightF` hookup the buildings already use. `ci` still indexes `BLOCKS` 0-5 directly, so existing saves are unaffected.
+- Gamepad poll throttle: `pollPad(dt)` ran every animation frame even while paused, solely to catch the unpause button edge. Now throttled to ~8 Hz in that state; full rate during actual gameplay.
+- Process: this is the first release where the code change went through a real `feature/` branch and PR into `develop` (PR #1) rather than straight to `main`.
+
 ## v3.1 (2026-11-29)
 **BLUF:** First release with a real public link. Ships the page itself correctly, adds a shareable city seed, and lands the first new gameplay feature since v3.0.
 
